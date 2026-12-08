@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.0] - 2026-12-08
+
+### Changed
+- Manual cache reset requires `POST /docs.json` and a configured token sent in the `X-K4T-Docs-Cache-Reset-Token` header. Register the new POST handler when upgrading from 1.2.x.
+- `Documentation::json()` returns an `HttpResponse`. Successful responses contain the original OpenAPI JSON.
+- Error details are logged on the server. Logged request paths omit query parameters.
+
+### Fixed
+- Project `swagger_settings` override matching module settings by key, including access rules.
+- OpenAPI scanning resolves installed modules in both `/local/modules` and `/bitrix/modules`.
+
 ## [1.2.0] - 2026-04-02
 
 ### Added
