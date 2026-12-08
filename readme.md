@@ -82,10 +82,10 @@ use K4T\Docs\Http\Documentation;
 \Bitrix\Main\Loader::includeModule('k4t.docs');
 
 return static function (RoutingConfigurator $routes) {
-	$routes->get('docs/', fn(HttpRequest $request) => Documentation::scalar($request));
-	$routes->get('docs.json', fn(HttpRequest $request) => Documentation::json($request));
+	$routes->get('/docs/', fn(HttpRequest $request) => Documentation::scalar($request));
+	$routes->get('/docs.json', fn(HttpRequest $request) => Documentation::json($request));
 	// Добавьте маршрут, если используете ручной сброс кэша.
-	$routes->post('docs.json', fn(HttpRequest $request) => Documentation::resetCache($request));
+	$routes->post('/docs.json', fn(HttpRequest $request) => Documentation::resetCache($request));
 };
 ```
 
