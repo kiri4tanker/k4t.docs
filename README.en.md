@@ -81,6 +81,8 @@ use K4T\Docs\Http\Documentation;
 return static function (RoutingConfigurator $routes) {
 	$routes->get('docs/', fn(HttpRequest $request) => Documentation::scalar($request));
 	$routes->get('docs.json', fn(HttpRequest $request) => Documentation::json($request));
+	// Add this route if you use manual cache reset.
+	$routes->post('docs.json', fn(HttpRequest $request) => Documentation::resetCache($request));
 };
 ```
 
@@ -96,6 +98,8 @@ Frontend notes:
 - `/bitrix/modules/k4t.docs/install/assets/scalar/standalone.js`
 
 ## `.settings.php` Configuration
+
+Set `swagger_settings` in the project `.settings.php`. Project values override matching keys from the module settings, replacing lists in full.
 
 Full example:
 
@@ -147,8 +151,8 @@ return [
 | `cache_enabled` | `bool` | `true` | Enables Managed Cache for generated OpenAPI. |
 | `cache_ttl` | `int` | `3600` | Cache TTL in seconds. `0` means no TTL limit (Bitrix cache behavior). |
 | `cache_revision` | `string` | `'1'` | Cache revision. Change it to force cache key reset. |
-| `cache_reset_enabled` | `bool` | `false` | Allows manual cache reset via query parameter `cache_reset=1`. |
-| `cache_reset_token` | `string` | `''` | Optional token for cache reset endpoint (`cache_reset_token=<token>`). |
+| `cache_reset_enabled` | `bool` | `false` | Enables manual cache reset via `POST /docs.json`. |
+| `cache_reset_token` | `string` | `''` | Non-empty token for the `X-K4T-Docs-Cache-Reset-Token` header. |
 | `debug_headers_enabled` | `bool` | `false` | Enables diagnostic `X-K4T-Docs-*` response headers. |
 | `servers` | `array[]` | `[]` | OpenAPI servers list. If empty, server is auto-detected from request. |
 | `include_dirs` | `string[]` | `[]` | Per-module directories to scan. Empty means all top-level dirs. |
@@ -214,17 +218,17 @@ With `debug_headers_enabled=true`, module also returns:
 - `X-K4T-Docs-Cache: HIT|MISS|OFF`
 - `X-K4T-Docs-Source: data-url|inline|json|...`
 - `X-K4T-Docs-Gen-Time: <ms>`
-- `X-K4T-Docs-Cache-Reset: OFF|RESET|DENIED|ERROR`
+- `X-K4T-Docs-Cache-Reset: OFF|RESET|MISS|DENIED|ERROR`
 
 ## Manual Cache Reset
 
-To force reset current cache key:
+Register `POST /docs.json` from the routing example, enable `cache_reset_enabled`, and set a non-empty `cache_reset_token`. The same group and IP rules apply as for reading the docs.
 
-- `/docs.json?cache_reset=1`
+```bash
+curl -X POST -H "X-K4T-Docs-Cache-Reset-Token: $DOCS_CACHE_RESET_TOKEN" https://example.com/docs.json
+```
 
-If `cache_reset_token` is configured, provide token:
-
-- `/docs.json?cache_reset=1&cache_reset_token=YOUR_TOKEN`
+The response includes `cleared` and `cache_status`. When upgrading from `1.2.x`, switch requests using `cache_reset=1` to this `POST` route and rotate any token previously sent in a URL.
 
 CSP is self-hosted oriented:
 - `script-src 'self'`

@@ -84,6 +84,8 @@ use K4T\Docs\Http\Documentation;
 return static function (RoutingConfigurator $routes) {
 	$routes->get('docs/', fn(HttpRequest $request) => Documentation::scalar($request));
 	$routes->get('docs.json', fn(HttpRequest $request) => Documentation::json($request));
+	// Добавьте маршрут, если используете ручной сброс кэша.
+	$routes->post('docs.json', fn(HttpRequest $request) => Documentation::resetCache($request));
 };
 ```
 
@@ -101,6 +103,8 @@ return static function (RoutingConfigurator $routes) {
 - `/bitrix/modules/k4t.docs/install/assets/scalar/standalone.js`
 
 ## Конфигурация `.settings.php`
+
+Добавьте `swagger_settings` в `.settings.php` проекта. Значения из проекта переопределяют одноимённые ключи из `.settings.php` модуля, включая списки целиком.
 
 Пример полного блока:
 
@@ -149,8 +153,8 @@ return [
 | `cache_enabled`   | `bool`     | `true`             | Включает Managed Cache для готовой OpenAPI схемы.                            |
 | `cache_ttl`       | `int`      | `3600`             | TTL кэша в секундах. `0` = без TTL-ограничения (по механике Bitrix cache).   |
 | `cache_revision`  | `string`   | `'1'`              | Ревизия кэша. Измените значение для принудительного сброса ключа кэша.        |
-| `cache_reset_enabled` | `bool` | `false`            | Разрешает ручной сброс кэша через query-параметр `cache_reset=1`.             |
-| `cache_reset_token` | `string` | `''`               | Токен для сброса кэша. Если задан, нужен `cache_reset_token=<token>`.         |
+| `cache_reset_enabled` | `bool` | `false`            | Разрешает ручной сброс кэша через `POST /docs.json`.                         |
+| `cache_reset_token` | `string` | `''`               | Непустой токен для заголовка `X-K4T-Docs-Cache-Reset-Token`.                   |
 | `debug_headers_enabled` | `bool` | `false`          | Включает диагностические заголовки `X-K4T-Docs-*` в ответах docs/json.        |
 | `servers`         | `array[]`  | `[]`               | Список серверов OpenAPI. Если пусто, сервер вычисляется из текущего запроса. |
 | `include_dirs`    | `string[]` | `[]`               | Каталоги внутри каждого модуля для сканирования. Пусто = все каталоги.       |
@@ -224,17 +228,17 @@ return [
 - `X-K4T-Docs-Cache: HIT|MISS|OFF`
 - `X-K4T-Docs-Source: data-url|inline|json|...`
 - `X-K4T-Docs-Gen-Time: <ms>`
-- `X-K4T-Docs-Cache-Reset: OFF|RESET|DENIED|ERROR`
+- `X-K4T-Docs-Cache-Reset: OFF|RESET|MISS|DENIED|ERROR`
 
 ## Ручной сброс кэша
 
-Для принудительного сброса текущего cache-key:
+Зарегистрируйте `POST /docs.json` из примера маршрутов, включите `cache_reset_enabled` и задайте непустой `cache_reset_token`. Для запроса действуют те же ограничения по группам и IP, что и для чтения документации.
 
-- `/docs.json?cache_reset=1`
+```bash
+curl -X POST -H "X-K4T-Docs-Cache-Reset-Token: $DOCS_CACHE_RESET_TOKEN" https://example.com/docs.json
+```
 
-Если задан `cache_reset_token`, нужен токен:
-
-- `/docs.json?cache_reset=1&cache_reset_token=YOUR_TOKEN`
+Ответ содержит `cleared` и `cache_status`. При переходе с `1.2.x` замените запросы с `cache_reset=1` на этот `POST` и обновите токен, если он передавался в URL.
 
 CSP настроен с акцентом на self-hosted сценарий:
 
@@ -311,13 +315,13 @@ CI:
 
 ## Troubleshooting
 
-### `/docs.json` возвращает `500` и сообщение про директории
+### `/docs.json` возвращает `500`, а в журнале указано, что директории не найдены
 
 Проверьте:
 
 - корректность `include_dirs`
 - корректность `include_modules`
-- физическое наличие папок внутри `local/modules/<module_id>/...`
+- наличие папок в `/local/modules/<module_id>/` или `/bitrix/modules/<module_id>/`
 
 ### Всегда `403`
 

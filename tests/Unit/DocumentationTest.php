@@ -82,10 +82,10 @@ class DocumentationTest extends TestCase
 			'cache_ttl' => 'invalid',
 		]);
 
-		$response = Documentation::json(new HttpRequest());
+		$response = Documentation::json(new HttpRequest(requestUri: '/docs.json?cache_reset_token=legacy-secret'));
 		$this->assertSame('500 Internal Server Error', $response->status);
 		$this->assertSame('Invalid swagger_settings configuration', $response->data['error']);
-		$this->assertNotEmpty(Debug::$logs);
+		$this->assertSame('/docs.json', Debug::$logs[0]['payload']['context']['request_uri']);
 	}
 
 	public function testDebugHeadersAreAddedWhenEnabled(): void
@@ -111,10 +111,17 @@ class DocumentationTest extends TestCase
 			'debug_headers_enabled' => true,
 		]);
 
-		$response = Documentation::json(new HttpRequest(false, 'example.com', '127.0.0.1', '/docs.json?cache_reset=1'));
+		$response = Documentation::resetCache(new HttpRequest(requestUri: '/docs.json?cache_reset_token=secret', method: 'POST'));
 		$this->assertSame('403 Forbidden', $response->status);
 		$this->assertSame('Cache reset is not allowed', $response->data['error']);
 		$this->assertSame('DENIED', $response->headers['X-K4T-Docs-Cache-Reset'] ?? null);
+	}
+
+	public function testCacheResetRejectsGet(): void
+	{
+		$response = Documentation::resetCache(new HttpRequest());
+		$this->assertSame('405 Method Not Allowed', $response->status);
+		$this->assertSame('POST', $response->headers['Allow']);
 	}
 }
 

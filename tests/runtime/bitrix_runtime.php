@@ -8,13 +8,25 @@ namespace Bitrix\Main {
 				private readonly bool $https = false,
 				private readonly string $host = 'localhost',
 				private readonly ?string $remoteAddress = '127.0.0.1',
-				private readonly string $requestUri = '/docs/'
+				private readonly string $requestUri = '/docs/',
+				private readonly string $method = 'GET',
+				private readonly array $headers = [],
 			) {
 			}
 
 			public function getRequestUri(): string
 			{
 				return $this->requestUri;
+			}
+
+			public function isPost(): bool
+			{
+				return $this->method === 'POST';
+			}
+
+			public function getHeader(string $name): ?string
+			{
+				return $this->headers[$name] ?? null;
 			}
 
 			public function isHttps(): bool

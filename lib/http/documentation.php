@@ -53,37 +53,6 @@ HTML;
 
 		$cacheStatus      = 'OFF';
 		$generationTimeMs = 0.0;
-		$resetStatus      = 'OFF';
-
-		if (self::isCacheResetRequested($request)) {
-			$token = self::extractQueryParam($request, 'cache_reset_token');
-			if (!SwaggerService::isCacheResetAllowed($token)) {
-				$response = (new HttpResponse())
-					->setStatus('403 Forbidden')
-					->setContent(self::renderErrorPage('Access denied', 'Cache reset is not allowed'));
-				$response = self::applySecurityHeaders($response);
-				self::applyDiagnosticHeaders($response, $settings, 'OFF', 'error', 0.0, 'DENIED');
-
-				return $response;
-			}
-
-			try {
-				$resetMeta   = SwaggerService::resetCache($request);
-				$resetStatus = $resetMeta['cache_status'];
-			} catch (Throwable $e) {
-				self::logError('OpenAPI cache reset failed in scalar()', [
-					'exception' => $e->getMessage(),
-				] + self::buildRequestContext($request));
-
-				$response = (new HttpResponse())
-					->setStatus('500 Internal Server Error')
-					->setContent(self::renderErrorPage('OpenAPI cache reset failed', $e->getMessage()));
-				$response = self::applySecurityHeaders($response);
-				self::applyDiagnosticHeaders($response, $settings, 'OFF', 'error', 0.0, 'ERROR');
-
-				return $response;
-			}
-		}
 
 		try {
 			$swaggerPayload   = SwaggerService::generateJson($request);
@@ -97,10 +66,10 @@ HTML;
 
 			$response = (new HttpResponse())
 				->setStatus('500 Internal Server Error')
-				->setContent(self::renderErrorPage('OpenAPI generation failed', $e->getMessage()));
+				->setContent(self::renderErrorPage('OpenAPI generation failed', 'Check the server log for details.'));
 
 			$response = self::applySecurityHeaders($response);
-			self::applyDiagnosticHeaders($response, $settings, $cacheStatus, 'error', $generationTimeMs, $resetStatus);
+			self::applyDiagnosticHeaders($response, $settings, $cacheStatus, 'error', $generationTimeMs, 'OFF');
 
 			return $response;
 		}
@@ -128,7 +97,7 @@ HTML;
 
 			$response = (new HttpResponse())->setContent($html);
 			$response = self::applySecurityHeaders($response);
-			self::applyDiagnosticHeaders($response, $settings, $cacheStatus, $source, $generationTimeMs, $resetStatus);
+			self::applyDiagnosticHeaders($response, $settings, $cacheStatus, $source, $generationTimeMs, 'OFF');
 
 			return $response;
 		}
@@ -154,7 +123,7 @@ HTML;
 
 		$response = (new HttpResponse())->setContent($html);
 		$response = self::applySecurityHeaders($response);
-		self::applyDiagnosticHeaders($response, $settings, $cacheStatus, $source, $generationTimeMs, $resetStatus);
+		self::applyDiagnosticHeaders($response, $settings, $cacheStatus, $source, $generationTimeMs, 'OFF');
 
 		return $response;
 	}
@@ -176,40 +145,12 @@ HTML;
 			return $response;
 		}
 
-		$resetStatus = 'OFF';
-		if (self::isCacheResetRequested($request)) {
-			$token = self::extractQueryParam($request, 'cache_reset_token');
-			if (!SwaggerService::isCacheResetAllowed($token)) {
-				$response = self::buildJsonResponse(['error' => 'Cache reset is not allowed'], 403);
-				self::applyDiagnosticHeaders($response, $settings, 'OFF', 'json-error', 0.0, 'DENIED');
-
-				return $response;
-			}
-
-			try {
-				$resetMeta   = SwaggerService::resetCache($request);
-				$resetStatus = $resetMeta['cache_status'];
-			} catch (Throwable $e) {
-				self::logError('OpenAPI cache reset failed in json()', [
-					'exception' => $e->getMessage(),
-				] + self::buildRequestContext($request));
-
-				$response = self::buildJsonResponse([
-					'error'   => 'OpenAPI cache reset failed',
-					'message' => $e->getMessage(),
-				], 500);
-				self::applyDiagnosticHeaders($response, $settings, 'OFF', 'json-error', 0.0, 'ERROR');
-
-				return $response;
-			}
-		}
-
 		try {
 			$payload = SwaggerService::generateJson($request);
 			$response = (new HttpResponse())
 				->addHeader('Content-Type', 'application/json; charset=UTF-8')
 				->setContent($payload['json']);
-			self::applyDiagnosticHeaders($response, $settings, $payload['cache_status'], 'json', $payload['generation_time_ms'], $resetStatus);
+			self::applyDiagnosticHeaders($response, $settings, $payload['cache_status'], 'json', $payload['generation_time_ms'], 'OFF');
 
 			return $response;
 		} catch (Throwable $e) {
@@ -217,11 +158,51 @@ HTML;
 				'exception' => $e->getMessage(),
 			] + self::buildRequestContext($request));
 
-			$response = self::buildJsonResponse([
-				'error'   => 'OpenAPI generation failed',
-				'message' => $e->getMessage(),
-			], 500);
-			self::applyDiagnosticHeaders($response, $settings, 'OFF', 'json-error', 0.0, $resetStatus);
+			$response = self::buildJsonResponse(['error' => 'OpenAPI generation failed'], 500);
+			self::applyDiagnosticHeaders($response, $settings, 'OFF', 'json-error', 0.0, 'OFF');
+
+			return $response;
+		}
+	}
+
+	public static function resetCache(HttpRequest $request): Json
+	{
+		if (!$request->isPost()) {
+			$response = self::buildJsonResponse(['error' => 'Method not allowed'], 405);
+			$response->addHeader('Allow', 'POST');
+
+			return $response;
+		}
+
+		$settings = self::safeLoadSettings($request);
+		$access = self::checkAccess($request, $settings);
+		if ($access !== null) {
+			$response = self::buildJsonResponse(['error' => $access['message']], $access['status_code']);
+			self::applyDiagnosticHeaders($response, $settings, 'OFF', 'json-error', 0.0, 'DENIED');
+
+			return $response;
+		}
+
+		try {
+			if (!SwaggerService::isCacheResetAllowed($request->getHeader('X-K4T-Docs-Cache-Reset-Token'))) {
+				$response = self::buildJsonResponse(['error' => 'Cache reset is not allowed'], 403);
+				self::applyDiagnosticHeaders($response, $settings, 'OFF', 'json-error', 0.0, 'DENIED');
+
+				return $response;
+			}
+
+			$result = SwaggerService::resetCache($request);
+			$response = self::buildJsonResponse($result, 200);
+			self::applyDiagnosticHeaders($response, $settings, 'OFF', 'json', 0.0, $result['cache_status']);
+
+			return $response;
+		} catch (Throwable $e) {
+			self::logError('OpenAPI cache reset failed', [
+				'exception' => $e->getMessage(),
+			] + self::buildRequestContext($request));
+
+			$response = self::buildJsonResponse(['error' => 'OpenAPI cache reset failed'], 500);
+			self::applyDiagnosticHeaders($response, $settings, 'OFF', 'json-error', 0.0, 'ERROR');
 
 			return $response;
 		}
@@ -529,52 +510,6 @@ HTML;
 	/**
 	 * @param HttpRequest $request
 	 *
-	 * @return bool
-	 */
-	private static function isCacheResetRequested(HttpRequest $request): bool
-	{
-		$value = self::extractQueryParam($request, 'cache_reset');
-		if ($value === null) {
-			return false;
-		}
-
-		$value = strtolower(trim($value));
-
-		return in_array($value, ['1', 'true', 'yes', 'on'], true);
-	}
-
-	/**
-	 * @param HttpRequest $request
-	 * @param string      $name
-	 *
-	 * @return string|null
-	 */
-	private static function extractQueryParam(HttpRequest $request, string $name): ?string
-	{
-		$query = parse_url(self::extractRequestUri($request), PHP_URL_QUERY);
-		if (!is_string($query) || $query === '') {
-			return null;
-		}
-
-		$params = [];
-		parse_str($query, $params);
-		if (!array_key_exists($name, $params)) {
-			return null;
-		}
-
-		$value = $params[$name];
-		if (is_scalar($value)) {
-			$normalized = trim((string)$value);
-
-			return $normalized === '' ? null : $normalized;
-		}
-
-		return null;
-	}
-
-	/**
-	 * @param HttpRequest $request
-	 *
 	 * @return string
 	 */
 	private static function extractRequestUri(HttpRequest $request): string
@@ -599,7 +534,7 @@ HTML;
 	private static function buildRequestContext(HttpRequest $request): array
 	{
 		return [
-			'request_uri' => self::extractRequestUri($request),
+			'request_uri' => explode('?', self::extractRequestUri($request), 2)[0],
 			'http_host'   => (string)$request->getHttpHost(),
 			'client_ip'   => (string)$request->getRemoteAddress(),
 		];
@@ -642,6 +577,7 @@ HTML;
 			200 => '200 OK',
 			403 => '403 Forbidden',
 			404 => '404 Not Found',
+			405 => '405 Method Not Allowed',
 			500 => '500 Internal Server Error',
 			default => (string)$statusCode,
 		};

@@ -164,9 +164,17 @@ class SwaggerServiceCacheTest extends TestCase
 		$this->assertSame('MISS', SwaggerService::generateJson($request)['cache_status']);
 		$this->assertSame('HIT', SwaggerService::generateJson($request)['cache_status']);
 
-		$reset = SwaggerService::resetCache($request);
-		$this->assertTrue($reset['cleared']);
-		$this->assertSame('RESET', $reset['cache_status']);
+		$legacyRequest = new HttpRequest(false, 'example.com', '127.0.0.1', '/api/docs.json?cache_reset=1&cache_reset_token=secret');
+		$this->assertSame('200 OK', Documentation::json($legacyRequest)->status);
+		$this->assertSame('HIT', SwaggerService::generateJson($request)['cache_status']);
+
+		$postRequest = new HttpRequest(false, 'example.com', '127.0.0.1', '/api/docs.json', 'POST', [
+			'X-K4T-Docs-Cache-Reset-Token' => 'secret',
+		]);
+		$reset = Documentation::resetCache($postRequest);
+		$this->assertSame('200 OK', $reset->status);
+		$this->assertTrue($reset->data['cleared']);
+		$this->assertSame('RESET', $reset->data['cache_status']);
 
 		$this->assertSame('MISS', SwaggerService::generateJson($request)['cache_status']);
 	}
@@ -181,6 +189,9 @@ class SwaggerServiceCacheTest extends TestCase
 		$this->assertFalse(SwaggerService::isCacheResetAllowed(null));
 		$this->assertFalse(SwaggerService::isCacheResetAllowed('wrong'));
 		$this->assertTrue(SwaggerService::isCacheResetAllowed('secret'));
+
+		$this->setSwaggerSettings(['cache_reset_enabled' => true]);
+		$this->assertFalse(SwaggerService::isCacheResetAllowed(null));
 	}
 
 	private function setSwaggerSettings(array $settings): void

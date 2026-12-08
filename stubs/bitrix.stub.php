@@ -5,6 +5,10 @@ namespace Bitrix\Main {
 	{
 		public function getRequestUri(): string {}
 
+		public function isPost(): bool {}
+
+		public function getHeader(string $name): ?string {}
+
 		public function isHttps(): bool {}
 
 		public function getHttpHost(): string {}

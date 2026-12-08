@@ -62,15 +62,7 @@ class SwaggerService
 		}
 
 		$configuredToken = self::extractStringOption($rawSettings, 'cache_reset_token', '');
-		if ($configuredToken === '') {
-			return true;
-		}
-
-		if (!is_string($providedToken) || $providedToken === '') {
-			return false;
-		}
-
-		return hash_equals($configuredToken, $providedToken);
+		return $configuredToken !== '' && $providedToken !== null && hash_equals($configuredToken, $providedToken);
 	}
 
 	/**
