@@ -76,19 +76,29 @@ namespace Bitrix\Main {
 		class Loader
 		{
 			private static string $modulesPath = '/tmp/modules';
+			private static ?string $fallbackModulesPath = null;
 
-			public static function setModulesPath(string $path): void
+			public static function setModulesPath(string $path, ?string $fallbackPath = null): void
 			{
 				self::$modulesPath = rtrim($path, '/');
+				self::$fallbackModulesPath = $fallbackPath;
 			}
 
-			public static function getLocal(string $path): string
+			public static function getLocal(string $path): string|false
 			{
 				if ($path === 'modules') {
 					return self::$modulesPath;
 				}
 
-				return self::$modulesPath . '/' . ltrim($path, '/');
+				$module = substr($path, strlen('modules/'));
+				$local = self::$modulesPath . '/' . $module;
+				if (is_dir($local)) {
+					return $local;
+				}
+
+				$fallback = self::$fallbackModulesPath . '/' . $module;
+
+				return self::$fallbackModulesPath !== null && is_dir($fallback) ? $fallback : false;
 			}
 		}
 	}

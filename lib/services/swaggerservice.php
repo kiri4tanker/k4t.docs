@@ -272,8 +272,8 @@ class SwaggerService
 				continue;
 			}
 
-			$moduleRoot = sprintf('%s/%s', Loader::getLocal('modules'), $moduleId);
-			if (!is_dir($moduleRoot)) {
+			$moduleRoot = Loader::getLocal('modules/' . $moduleId);
+			if ($moduleRoot === false || !is_dir($moduleRoot)) {
 				continue;
 			}
 

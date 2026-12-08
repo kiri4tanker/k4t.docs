@@ -52,6 +52,22 @@ class SwaggerServiceCacheTest extends TestCase
 		$this->assertSame($first['json'], $second['json']);
 	}
 
+	public function testFinderUsesBothModuleRoots(): void
+	{
+		$local = $this->tmpDir . '/local';
+		$bitrix = $this->tmpDir . '/bitrix';
+		mkdir($local . '/local.api/routes', 0777, true);
+		mkdir($bitrix . '/bitrix.api/routes', 0777, true);
+		Loader::setModulesPath($local, $bitrix);
+		ModuleManager::setInstalledModules(['local.api' => [], 'bitrix.api' => [], 'missing.api' => []]);
+		$this->setSwaggerSettings(['include_dirs' => ['routes']]);
+
+		$this->assertSame(
+			[$local . '/local.api/routes', $bitrix . '/bitrix.api/routes'],
+			$this->invokePrivateStatic(SwaggerService::class, 'prepareFinder', [SwaggerService::getSettings()]),
+		);
+	}
+
 	public function testCacheRevisionForcesMiss(): void
 	{
 		$moduleId = 'test.api';

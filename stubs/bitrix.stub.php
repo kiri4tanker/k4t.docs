@@ -25,7 +25,7 @@ namespace Bitrix\Main {
 
 	class Loader
 	{
-		public static function getLocal(string $path): string {}
+		public static function getLocal(string $path): string|false {}
 	}
 
 	class ModuleManager
