@@ -204,8 +204,9 @@ namespace Bitrix\Main\Config {
 			/** @var array<string, mixed> */
 			private array $values = [];
 
-			public static function getInstance(string $moduleId): self
+			public static function getInstance(?string $moduleId = null): self
 			{
+				$moduleId ??= '';
 				self::$instances[$moduleId] ??= new self();
 
 				return self::$instances[$moduleId];

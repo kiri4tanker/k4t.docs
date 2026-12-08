@@ -193,9 +193,13 @@ class SwaggerService
 	 */
 	private static function getRawSettings(): array
 	{
-		$rawSettings = Configuration::getInstance(self::MODULE_ID)->get('swagger_settings') ?? [];
+		$moduleSettings = Configuration::getInstance(self::MODULE_ID)->get('swagger_settings') ?? [];
+		$projectSettings = Configuration::getInstance()->get('swagger_settings') ?? [];
+		if (!is_array($moduleSettings) || !is_array($projectSettings)) {
+			throw new InvalidArgumentException('swagger_settings must be an array');
+		}
 
-		return is_array($rawSettings) ? $rawSettings : [];
+		return array_replace($moduleSettings, $projectSettings);
 	}
 
 	/**

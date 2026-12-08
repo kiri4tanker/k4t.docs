@@ -64,7 +64,7 @@ namespace Bitrix\Main\Diag {
 namespace Bitrix\Main\Config {
 	class Configuration
 	{
-		public static function getInstance(string $moduleId): self {}
+		public static function getInstance(?string $moduleId = null): self {}
 
 		public function get(string $key): mixed {}
 	}

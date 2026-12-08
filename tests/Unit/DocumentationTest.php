@@ -63,6 +63,19 @@ class DocumentationTest extends TestCase
 		$this->assertSame('Access denied', $response->data['error']);
 	}
 
+	public function testProjectSettingsOverrideModuleSettings(): void
+	{
+		Configuration::setValue('k4t.docs', 'swagger_settings', [
+			'allowed_groups' => [1],
+			'debug_headers_enabled' => true,
+		]);
+		Configuration::getInstance()->set('swagger_settings', ['allowed_groups' => [2]]);
+
+		$response = Documentation::json(new HttpRequest());
+		$this->assertSame(403, $response->statusCode);
+		$this->assertSame('json-error', $response->headers['X-K4T-Docs-Source']);
+	}
+
 	public function testJsonReturns500AndLogsWhenSettingsInvalid(): void
 	{
 		Configuration::setValue('k4t.docs', 'swagger_settings', [
