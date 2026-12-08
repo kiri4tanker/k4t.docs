@@ -162,9 +162,9 @@ HTML;
 	/**
 	 * @param HttpRequest $request
 	 *
-	 * @return Json
+	 * @return HttpResponse
 	 */
-	public static function json(HttpRequest $request): Json
+	public static function json(HttpRequest $request): HttpResponse
 	{
 		$settings = self::safeLoadSettings($request);
 
@@ -206,12 +206,9 @@ HTML;
 
 		try {
 			$payload = SwaggerService::generateJson($request);
-			$data    = json_decode($payload['json'], true, 512, JSON_THROW_ON_ERROR);
-			if (!is_array($data)) {
-				throw new \RuntimeException('OpenAPI JSON payload is not an object');
-			}
-
-			$response = self::buildJsonResponse($data, 200);
+			$response = (new HttpResponse())
+				->addHeader('Content-Type', 'application/json; charset=UTF-8')
+				->setContent($payload['json']);
 			self::applyDiagnosticHeaders($response, $settings, $payload['cache_status'], 'json', $payload['generation_time_ms'], $resetStatus);
 
 			return $response;
@@ -238,8 +235,8 @@ HTML;
 	 */
 	private static function buildJsonResponse(array $data, int $statusCode): Json
 	{
-		$response = new Json($data, $statusCode);
-		self::setResponseStatus($response, $statusCode);
+		$response = new Json($data);
+		$response->setStatus(self::mapStatusCodeToStatusText($statusCode));
 
 		return $response;
 	}
@@ -632,29 +629,6 @@ HTML;
 		if (!headers_sent()) {
 			header($name . ': ' . $value, true);
 		}
-	}
-
-	/**
-	 * @param object $response
-	 * @param int    $statusCode
-	 *
-	 * @return void
-	 */
-	private static function setResponseStatus(object $response, int $statusCode): void
-	{
-		if (method_exists($response, 'setStatusCode')) {
-			$response->setStatusCode($statusCode);
-
-			return;
-		}
-
-		if (method_exists($response, 'setStatus')) {
-			$response->setStatus(self::mapStatusCodeToStatusText($statusCode));
-
-			return;
-		}
-
-		http_response_code($statusCode);
 	}
 
 	/**

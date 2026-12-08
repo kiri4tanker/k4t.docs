@@ -249,9 +249,9 @@ namespace Bitrix\Main\Engine\Response {
 	if (!class_exists(Json::class)) {
 		class Json extends \Bitrix\Main\HttpResponse
 		{
-			public function __construct(public mixed $data = null, public int $statusCode = 200)
+			public function __construct(public mixed $data = null, public int $options = 0)
 			{
-				$this->status = (string)$statusCode;
+				$this->setContent(json_encode($data, $options | JSON_THROW_ON_ERROR));
 			}
 		}
 	}

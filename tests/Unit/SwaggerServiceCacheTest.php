@@ -8,6 +8,7 @@ use Bitrix\Main\HttpRequest;
 use Bitrix\Main\Loader;
 use Bitrix\Main\ManagedCacheMock;
 use Bitrix\Main\ModuleManager;
+use K4T\Docs\Http\Documentation;
 use K4T\Docs\Services\SwaggerService;
 use PHPUnit\Framework\TestCase;
 
@@ -50,6 +51,10 @@ class SwaggerServiceCacheTest extends TestCase
 		$second = SwaggerService::generateJson($request);
 		$this->assertSame('HIT', $second['cache_status']);
 		$this->assertSame($first['json'], $second['json']);
+
+		$response = Documentation::json($request);
+		$this->assertSame('application/json; charset=UTF-8', $response->headers['Content-Type']);
+		$this->assertSame($first['json'], $response->content);
 	}
 
 	public function testFinderUsesBothModuleRoots(): void

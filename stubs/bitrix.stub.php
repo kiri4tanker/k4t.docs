@@ -71,8 +71,8 @@ namespace Bitrix\Main\Config {
 }
 
 namespace Bitrix\Main\Engine\Response {
-	class Json
+	class Json extends \Bitrix\Main\HttpResponse
 	{
-		public function __construct(mixed $data = null, int $status = 200) {}
+		public function __construct(mixed $data = null, int $options = 0) {}
 	}
 }

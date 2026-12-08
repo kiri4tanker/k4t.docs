@@ -43,7 +43,7 @@ class DocumentationTest extends TestCase
 		]);
 
 		$response = Documentation::json(new HttpRequest());
-		$this->assertSame(404, $response->statusCode);
+		$this->assertSame('404 Not Found', $response->status);
 		$this->assertSame('API documentation is disabled', $response->data['error']);
 	}
 
@@ -59,7 +59,7 @@ class DocumentationTest extends TestCase
 		]);
 
 		$response = Documentation::json(new HttpRequest());
-		$this->assertSame(403, $response->statusCode);
+		$this->assertSame('403 Forbidden', $response->status);
 		$this->assertSame('Access denied', $response->data['error']);
 	}
 
@@ -72,7 +72,7 @@ class DocumentationTest extends TestCase
 		Configuration::getInstance()->set('swagger_settings', ['allowed_groups' => [2]]);
 
 		$response = Documentation::json(new HttpRequest());
-		$this->assertSame(403, $response->statusCode);
+		$this->assertSame('403 Forbidden', $response->status);
 		$this->assertSame('json-error', $response->headers['X-K4T-Docs-Source']);
 	}
 
@@ -83,7 +83,7 @@ class DocumentationTest extends TestCase
 		]);
 
 		$response = Documentation::json(new HttpRequest());
-		$this->assertSame(500, $response->statusCode);
+		$this->assertSame('500 Internal Server Error', $response->status);
 		$this->assertSame('Invalid swagger_settings configuration', $response->data['error']);
 		$this->assertNotEmpty(Debug::$logs);
 	}
@@ -112,7 +112,7 @@ class DocumentationTest extends TestCase
 		]);
 
 		$response = Documentation::json(new HttpRequest(false, 'example.com', '127.0.0.1', '/docs.json?cache_reset=1'));
-		$this->assertSame(403, $response->statusCode);
+		$this->assertSame('403 Forbidden', $response->status);
 		$this->assertSame('Cache reset is not allowed', $response->data['error']);
 		$this->assertSame('DENIED', $response->headers['X-K4T-Docs-Cache-Reset'] ?? null);
 	}
