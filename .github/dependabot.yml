@@ -4,12 +4,12 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    # Keep routine updates, avoid automatic major jumps that can break public API/runtime.
+    # Newer majors break the public API or drop PHP 8.2.
     ignore:
       - dependency-name: "zircote/swagger-php"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "phpstan/phpstan"
-        update-types: ["version-update:semver-major"]
+        versions: [">=5.0"]
+      - dependency-name: "phpunit/phpunit"
+        versions: [">=12.0"]
     open-pull-requests-limit: 10
   - package-ecosystem: "github-actions"
     directory: "/"
