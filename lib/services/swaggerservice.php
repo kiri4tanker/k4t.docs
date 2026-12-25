@@ -28,7 +28,7 @@ class SwaggerService
 	{
 		$payload = self::generatePayload($request);
 
-		return $payload['openapi'];
+		return $payload['openapi'] ?? self::deserializeOpenApi($payload['json']);
 	}
 
 	/**
@@ -109,7 +109,7 @@ class SwaggerService
 	/**
 	 * @param HttpRequest $request
 	 *
-	 * @return array{openapi:OpenApi, json:string, cache_status:string, generation_time_ms:float, cache_id:string|null}
+	 * @return array{openapi:OpenApi|null, json:string, cache_status:string, generation_time_ms:float, cache_id:string|null}
 	 */
 	private static function generatePayload(HttpRequest $request): array
 	{
@@ -126,12 +126,10 @@ class SwaggerService
 		$cacheId = self::buildCacheId($request, $settings, $finder);
 		$cache   = self::resolveManagedCache($settings);
 		if ($cache !== null) {
-			$cachedJson  = self::loadFromCache($cache, $cacheId, $settings);
-			$cachedModel = self::deserializeOpenApi($cachedJson);
-
-			if ($cachedModel !== null && is_string($cachedJson)) {
+			$cachedJson = self::loadFromCache($cache, $cacheId, $settings);
+			if ($cachedJson !== null) {
 				return [
-					'openapi'            => $cachedModel,
+					'openapi'            => null,
 					'json'               => $cachedJson,
 					'cache_status'       => 'HIT',
 					'generation_time_ms' => self::toMilliseconds($startedAt),
@@ -392,7 +390,7 @@ class SwaggerService
 		}
 
 		$payload = [
-			'finder'          => array_values($finder),
+			'finder'          => $finder,
 			'servers'         => $serverData,
 			'include_dirs'    => $settings['include_dirs'],
 			'exclude_dirs'    => $settings['exclude_dirs'],
@@ -480,23 +478,18 @@ class SwaggerService
 	}
 
 	/**
-	 * @param string|null $json
+	 * @param string $json
 	 *
-	 * @return OpenApi|null
+	 * @return OpenApi
 	 */
-	private static function deserializeOpenApi(?string $json): ?OpenApi
+	private static function deserializeOpenApi(string $json): OpenApi
 	{
-		if ($json === null || $json === '') {
-			return null;
+		$annotation = (new Serializer())->deserialize($json, OpenApi::class);
+		if (!$annotation instanceof OpenApi) {
+			throw new RuntimeException('Cached OpenAPI cannot be restored');
 		}
 
-		try {
-			$annotation = (new Serializer())->deserialize($json, OpenApi::class);
-		} catch (Throwable) {
-			return null;
-		}
-
-		return $annotation instanceof OpenApi ? $annotation : null;
+		return $annotation;
 	}
 
 	/**

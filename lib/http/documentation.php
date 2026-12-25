@@ -381,7 +381,7 @@ HTML;
 	 */
 	private static function escapeJsonForInlineScript(string $json): string
 	{
-		return str_replace('</script', '<\\/script', $json);
+		return str_replace('<', '\u003c', $json);
 	}
 
 	/**
@@ -391,16 +391,7 @@ HTML;
 	 */
 	private static function buildJsonSpecUrl(HttpRequest $request): string
 	{
-		$requestUri = '';
-		if (method_exists($request, 'getRequestUri')) {
-			$requestUri = (string)$request->getRequestUri();
-		}
-
-		if ($requestUri === '') {
-			$requestUri = (string)($_SERVER['REQUEST_URI'] ?? '/docs/');
-		}
-
-		$path = parse_url($requestUri, PHP_URL_PATH);
+		$path = parse_url(self::extractRequestUri($request), PHP_URL_PATH);
 		if (!is_string($path) || $path === '') {
 			return '/docs.json';
 		}
@@ -505,11 +496,7 @@ HTML;
 	 */
 	private static function extractRequestUri(HttpRequest $request): string
 	{
-		$requestUri = '';
-		if (method_exists($request, 'getRequestUri')) {
-			$requestUri = (string)$request->getRequestUri();
-		}
-
+		$requestUri = (string)$request->getRequestUri();
 		if ($requestUri === '') {
 			$requestUri = (string)($_SERVER['REQUEST_URI'] ?? '/docs/');
 		}

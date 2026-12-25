@@ -34,6 +34,16 @@ class DocumentationTest extends TestCase
 		}
 	}
 
+	public function testInlineJsonCannotBreakOutOfScript(): void
+	{
+		$method = new \ReflectionMethod(Documentation::class, 'escapeJsonForInlineScript');
+		$json   = '{"title":"</SCRIPT><!--<script>"}';
+
+		$escaped = $method->invoke(null, $json);
+		$this->assertStringNotContainsString('<', $escaped);
+		$this->assertSame(json_decode($json, true), json_decode($escaped, true));
+	}
+
 	public function testJsonReturns404WhenDocsDisabled(): void
 	{
 		Configuration::setValue('k4t.docs', 'swagger_settings', [

@@ -51,6 +51,7 @@ class SwaggerServiceCacheTest extends TestCase
 		$second = SwaggerService::generateJson($request);
 		$this->assertSame('HIT', $second['cache_status']);
 		$this->assertSame($first['json'], $second['json']);
+		$this->assertJsonStringEqualsJsonString($first['json'], SwaggerService::generate($request)->toJson());
 
 		$response = Documentation::json($request);
 		$this->assertSame('application/json; charset=UTF-8', $response->headers['Content-Type']);
