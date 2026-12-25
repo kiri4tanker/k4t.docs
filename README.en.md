@@ -20,14 +20,14 @@ Project process docs:
 
 ## Features
 
-- Scans selected directories across all or selected Bitrix modules.
+- Scans selected directories in modules from `/local/modules` or in selected Bitrix modules.
 - Generates OpenAPI using `zircote/swagger-php`.
 - Supports explicit `servers` configuration or host auto-detection.
 - Supports docs enable/disable (`enabled`).
 - Supports group whitelist (`allowed_groups`).
 - Supports IP/CIDR whitelist (`allowed_ips`).
 - Uses self-hosted Scalar bundle (no external CDN dependency).
-- Loads OpenAPI in UI by URL (`docs.json`) instead of inline JSON.
+- Loads OpenAPI in UI by URL (`docs.json`), or embeds it in the page when access is restricted.
 - Caches generated OpenAPI in Bitrix Managed Cache.
 - Returns clear config/runtime error responses.
 
@@ -65,6 +65,8 @@ composer require kiri4tanker/k4t.docs
 4. Add routes for `docs` and `docs.json`.
 5. Add `swagger_settings` to project root `.settings.php`.
 
+> The docs are public by default. Set `allowed_groups` or `allowed_ips` to restrict access.
+
 ## Routing
 
 Example `/local/routes/api.php`:
@@ -91,12 +93,9 @@ Then:
 - `/docs.json` - OpenAPI JSON
 
 Frontend notes:
-- UI loads schema via `data-url` (`/docs.json`), not inline JSON.
-- Scalar JS is loaded from local module file:
-- `/local/modules/k4t.docs/install/assets/scalar/standalone.js`
-- if module is installed in `bitrix/modules`, the copy created by the installer is used:
-- `/bitrix/js/k4t.docs/scalar/standalone.js`
-- after upgrading a module located in `bitrix/modules`, reinstall it in the admin panel to refresh the copy
+- UI loads schema via `data-url` (`/docs.json`). When `allowed_groups` or `allowed_ips` is set, the specification is embedded in the page.
+- Scalar JS is loaded from the local module file `/local/modules/k4t.docs/install/assets/scalar/standalone.js`.
+- If the module is installed in `bitrix/modules`, the copy created by the installer is used: `/bitrix/js/k4t.docs/scalar/standalone.js`. After upgrading such a module, reinstall it in the admin panel to refresh the copy.
 
 ## `.settings.php` Configuration
 
@@ -155,9 +154,9 @@ return [
 | `cache_reset_enabled` | `bool` | `false` | Enables manual cache reset via `POST /docs.json`. |
 | `cache_reset_token` | `string` | `''` | Non-empty token for the `X-K4T-Docs-Cache-Reset-Token` header. |
 | `debug_headers_enabled` | `bool` | `false` | Enables diagnostic `X-K4T-Docs-*` response headers. |
-| `servers` | `array[]` | `[]` | OpenAPI servers list. If empty, server is auto-detected from request. |
+| `servers` | `array[]` | `[['url' => '/api/v1', 'description' => 'Default']]` | OpenAPI servers list. Set `[]` to auto-detect the server from request. |
 | `include_dirs` | `string[]` | `[]` | Per-module directories to scan. Empty means all top-level dirs. |
-| `exclude_dirs` | `string[]` | `[]` | Directories excluded from `include_dirs`. |
+| `exclude_dirs` | `string[]` | `['tests']` | Per-module directories that are not scanned. |
 | `include_modules` | `string[]` | `[]` | Module whitelist. Empty means all installed modules from `/local/modules`. List modules from `/bitrix/modules` explicitly. |
 
 ## Access Rules
@@ -215,6 +214,13 @@ For `/docs/`, module sets:
 - `Referrer-Policy: no-referrer`
 - `X-Frame-Options: SAMEORIGIN`
 
+CSP is self-hosted oriented:
+- `script-src 'self'`
+- `connect-src 'self'`
+- `default-src 'none'`
+
+This reduces CDN supply-chain and XSS risks. The specification embedded in the page is escaped.
+
 With `debug_headers_enabled=true`, module also returns:
 - `X-K4T-Docs-Cache: HIT|MISS|OFF`
 - `X-K4T-Docs-Source: data-url|inline|json|...`
@@ -230,15 +236,6 @@ curl -X POST -H "X-K4T-Docs-Cache-Reset-Token: $DOCS_CACHE_RESET_TOKEN" https://
 ```
 
 The response includes `cleared` and `cache_status`. When upgrading from `1.2.x`, switch requests using `cache_reset=1` to this `POST` route and rotate any token previously sent in a URL.
-
-CSP is self-hosted oriented:
-- `script-src 'self'`
-- `connect-src 'self'`
-- `default-src 'none'`
-
-This reduces:
-- CDN supply-chain risks
-- XSS risk from inline OpenAPI injection
 
 ## Environment Examples
 

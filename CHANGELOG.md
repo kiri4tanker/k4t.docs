@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.1.1] - 2026-12-25
+
+### Changed
+- Cached specification is served without parsing it on every request.
+
+### Fixed
+- OpenAPI JSON embedded in the page is fully escaped, including `</SCRIPT>` in any letter case.
+- README lists the actual defaults of `servers` and `exclude_dirs` and describes when the specification is embedded in the page.
+
 ## [2.1.0] - 2026-12-25
 
 ### Changed

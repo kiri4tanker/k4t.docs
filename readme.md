@@ -21,14 +21,14 @@ English version: [README.en.md](README.en.md)
 
 ## Что умеет модуль
 
-- Сканирует указанные папки во всех или выбранных модулях Bitrix.
+- Сканирует указанные папки в модулях из `/local/modules` или в выбранных модулях Bitrix.
 - Генерирует OpenAPI через `zircote/swagger-php`.
 - Позволяет задать список `servers` или использовать автоопределение хоста.
 - Поддерживает включение/отключение документации (`enabled`).
 - Поддерживает whitelist групп (`allowed_groups`).
 - Поддерживает whitelist IP/CIDR (`allowed_ips`).
 - Использует локальный (self-hosted) Scalar bundle из модуля, без внешнего CDN.
-- В UI грузит спецификацию по URL (`docs.json`), без inline JSON в HTML.
+- В UI грузит спецификацию по URL (`docs.json`), а при ограничениях доступа вставляет её в страницу.
 - Кэширует результат генерации в Managed Cache Bitrix.
 - Возвращает понятные ошибки конфигурации/генерации.
 
@@ -68,6 +68,8 @@ composer require kiri4tanker/k4t.docs
 4. Добавьте маршруты `docs` и `docs.json` (пример ниже).
 5. Добавьте `swagger_settings` в корневой `.settings.php`.
 
+> По умолчанию документация открыта всем. Чтобы ограничить доступ, задайте `allowed_groups` или `allowed_ips`.
+
 ## Подключение маршрутов
 
 Пример файла `/local/routes/api.php`:
@@ -96,12 +98,9 @@ return static function (RoutingConfigurator $routes) {
 
 Примечание по фронту docs:
 
-- UI загружает схему через `data-url` (`/docs.json`), а не вставляет спецификацию inline.
-- JS Scalar берется из локального файла:
-- `/local/modules/k4t.docs/install/assets/scalar/standalone.js`
-- если модуль установлен в `bitrix/modules`, используется копия, которую создаёт установщик:
-- `/bitrix/js/k4t.docs/scalar/standalone.js`
-- после обновления модуля в `bitrix/modules` переустановите его в админке, чтобы обновить копию
+- UI загружает схему через `data-url` (`/docs.json`). Если заданы `allowed_groups` или `allowed_ips`, спецификация вставляется в страницу.
+- JS Scalar берется из локального файла `/local/modules/k4t.docs/install/assets/scalar/standalone.js`.
+- Если модуль установлен в `bitrix/modules`, используется копия, которую создаёт установщик: `/bitrix/js/k4t.docs/scalar/standalone.js`. После обновления такого модуля переустановите его в админке, чтобы обновить копию.
 
 ## Конфигурация `.settings.php`
 
@@ -157,9 +156,9 @@ return [
 | `cache_reset_enabled` | `bool` | `false`            | Разрешает ручной сброс кэша через `POST /docs.json`.                         |
 | `cache_reset_token` | `string` | `''`               | Непустой токен для заголовка `X-K4T-Docs-Cache-Reset-Token`.                   |
 | `debug_headers_enabled` | `bool` | `false`          | Включает диагностические заголовки `X-K4T-Docs-*` в ответах docs/json.        |
-| `servers`         | `array[]`  | `[]`               | Список серверов OpenAPI. Если пусто, сервер вычисляется из текущего запроса. |
+| `servers`         | `array[]`  | `[['url' => '/api/v1', 'description' => 'Default']]` | Список серверов OpenAPI. Если задать `[]`, сервер вычисляется из текущего запроса. |
 | `include_dirs`    | `string[]` | `[]`               | Каталоги внутри каждого модуля для сканирования. Пусто = все каталоги.       |
-| `exclude_dirs`    | `string[]` | `[]`               | Каталоги, которые исключаются из `include_dirs`.                             |
+| `exclude_dirs`    | `string[]` | `['tests']`        | Каталоги внутри каждого модуля, которые не сканируются.                      |
 | `include_modules` | `string[]` | `[]`               | Whitelist модулей. Если пусто - все установленные из `/local/modules`. Модули из `/bitrix/modules` указывайте явно. |
 
 ## Логика доступа
@@ -224,6 +223,14 @@ return [
 - `Referrer-Policy: no-referrer`
 - `X-Frame-Options: SAMEORIGIN`
 
+CSP настроен с акцентом на self-hosted сценарий:
+
+- `script-src 'self'`
+- `connect-src 'self'`
+- `default-src 'none'`
+
+Это снижает риски supply-chain через внешние CDN скрипты и XSS. Спецификация, вставленная в страницу, экранируется.
+
 При `debug_headers_enabled=true` дополнительно отдаются диагностические заголовки:
 
 - `X-K4T-Docs-Cache: HIT|MISS|OFF`
@@ -240,17 +247,6 @@ curl -X POST -H "X-K4T-Docs-Cache-Reset-Token: $DOCS_CACHE_RESET_TOKEN" https://
 ```
 
 Ответ содержит `cleared` и `cache_status`. При переходе с `1.2.x` замените запросы с `cache_reset=1` на этот `POST` и обновите токен, если он передавался в URL.
-
-CSP настроен с акцентом на self-hosted сценарий:
-
-- `script-src 'self'`
-- `connect-src 'self'`
-- `default-src 'none'`
-
-Это снижает риски:
-
-- supply-chain через внешние CDN скрипты
-- XSS через inline вставку OpenAPI JSON
 
 ## Рекомендации по конфигу
 
