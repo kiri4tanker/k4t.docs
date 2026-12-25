@@ -29,11 +29,13 @@ class k4t_docs extends
 
 	public function doInstall()
 	{
+		CopyDirFiles(__DIR__ . '/assets/scalar', $_SERVER['DOCUMENT_ROOT'] . '/bitrix/js/' . $this->MODULE_ID . '/scalar', true, true);
 		ModuleManager::registerModule($this->MODULE_ID);
 	}
 
 	public function doUninstall()
 	{
+		DeleteDirFilesEx('/bitrix/js/' . $this->MODULE_ID);
 		ModuleManager::unRegisterModule($this->MODULE_ID);
 	}
 }

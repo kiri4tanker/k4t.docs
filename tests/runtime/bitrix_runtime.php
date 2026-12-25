@@ -96,6 +96,18 @@ namespace Bitrix\Main {
 				self::$fallbackModulesPath = $fallbackPath;
 			}
 
+			public static function getDocumentRoot(): string
+			{
+				return dirname(self::$modulesPath, 2);
+			}
+
+			public static function includeModule(string $moduleName): bool
+			{
+				$include = self::getLocal('modules/' . $moduleName) . '/include.php';
+
+				return is_file($include) && include_once $include;
+			}
+
 			public static function getLocal(string $path): string|false
 			{
 				if ($path === 'modules') {
@@ -171,11 +183,11 @@ namespace Bitrix\Main {
 
 			public function read(int $ttl, string $key, string $table = ''): bool
 			{
-				if (!isset($this->store[$key])) {
+				if ($ttl <= 0 || !isset($this->store[$key])) {
 					return false;
 				}
 
-				if ($ttl > 0 && time() - $this->store[$key]['created_at'] > $ttl) {
+				if (time() - $this->store[$key]['created_at'] > $ttl) {
 					unset($this->store[$key]);
 
 					return false;
@@ -264,30 +276,6 @@ namespace Bitrix\Main\Engine\Response {
 			public function __construct(public mixed $data = null, public int $options = 0)
 			{
 				$this->setContent(json_encode($data, $options | JSON_THROW_ON_ERROR));
-			}
-		}
-	}
-}
-
-namespace Bitrix\Main\Diag {
-	if (!class_exists(Debug::class)) {
-		class Debug
-		{
-			/** @var list<array{payload:mixed, text:string, file:string}> */
-			public static array $logs = [];
-
-			public static function writeToFile(mixed $var, string $text = '', string $file = ''): void
-			{
-				self::$logs[] = [
-					'payload' => $var,
-					'text'    => $text,
-					'file'    => $file,
-				];
-			}
-
-			public static function reset(): void
-			{
-				self::$logs = [];
 			}
 		}
 	}

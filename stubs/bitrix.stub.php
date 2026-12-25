@@ -30,6 +30,10 @@ namespace Bitrix\Main {
 	class Loader
 	{
 		public static function getLocal(string $path): string|false {}
+
+		public static function getDocumentRoot(): string {}
+
+		public static function includeModule(string $moduleName): bool {}
 	}
 
 	class ModuleManager
@@ -55,13 +59,6 @@ namespace Bitrix\Main {
 		public function clean(string $key, string $table = ''): bool {}
 
 		public function clear(): void {}
-	}
-}
-
-namespace Bitrix\Main\Diag {
-	class Debug
-	{
-		public static function writeToFile(mixed $var, string $text = '', string $file = ''): void {}
 	}
 }
 

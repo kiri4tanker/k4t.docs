@@ -3,7 +3,6 @@
 namespace K4T\Docs\Tests\Unit;
 
 use Bitrix\Main\Config\Configuration;
-use Bitrix\Main\Diag\Debug;
 use Bitrix\Main\HttpRequest;
 use K4T\Docs\Http\Documentation;
 use PHPUnit\Framework\TestCase;
@@ -13,7 +12,6 @@ class DocumentationTest extends TestCase
 	protected function setUp(): void
 	{
 		Configuration::resetAll();
-		Debug::reset();
 		$_SERVER['REQUEST_URI'] = '/docs/';
 		global $USER;
 		$USER = new FakeUser([1]);
@@ -82,10 +80,22 @@ class DocumentationTest extends TestCase
 			'cache_ttl' => 'invalid',
 		]);
 
-		$response = Documentation::json(new HttpRequest(requestUri: '/docs.json?cache_reset_token=legacy-secret'));
+		$log         = tempnam(sys_get_temp_dir(), 'k4t');
+		$previousLog = ini_set('error_log', $log);
+
+		try {
+			$response = Documentation::json(new HttpRequest(requestUri: '/docs.json?cache_reset_token=legacy-secret'));
+			$logged   = (string)file_get_contents($log);
+		} finally {
+			ini_set('error_log', (string)$previousLog);
+			unlink($log);
+		}
+
 		$this->assertSame('500 Internal Server Error', $response->status);
 		$this->assertSame('Invalid swagger_settings configuration', $response->data['error']);
-		$this->assertSame('/docs.json', Debug::$logs[0]['payload']['context']['request_uri']);
+		$this->assertStringContainsString('swagger_settings.cache_ttl', $logged);
+		$this->assertStringContainsString('"request_uri":"/docs.json"', $logged);
+		$this->assertStringNotContainsString('legacy-secret', $logged);
 	}
 
 	public function testDebugHeadersAreAddedWhenEnabled(): void

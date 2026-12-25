@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.1.0] - 2026-12-25
+
+### Changed
+- With an empty `include_modules`, only modules from `/local/modules` are scanned. To scan modules from `/bitrix/modules`, list them in `include_modules`.
+- `cache_ttl=0` disables the cache and reports the `OFF` status. Bitrix never read such cache entries.
+- Errors are written to the PHP error log.
+
+### Fixed
+- Errors are no longer logged to `/k4t.docs.log`, which was publicly readable in the site root. Delete this file after upgrading.
+- Scanned modules are included before generation. Previously classes of modules that were not included were silently missing from the specification.
+- Scalar JS loads when the module is installed in `/bitrix/modules`: the installer copies it to `/bitrix/js/k4t.docs`. Reinstall the module after upgrading if it is located there.
+
 ## [2.0.0] - 2026-12-08
 
 ### Changed

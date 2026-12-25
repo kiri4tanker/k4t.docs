@@ -94,8 +94,9 @@ Frontend notes:
 - UI loads schema via `data-url` (`/docs.json`), not inline JSON.
 - Scalar JS is loaded from local module file:
 - `/local/modules/k4t.docs/install/assets/scalar/standalone.js`
-- if module is installed in `bitrix/modules`:
-- `/bitrix/modules/k4t.docs/install/assets/scalar/standalone.js`
+- if module is installed in `bitrix/modules`, the copy created by the installer is used:
+- `/bitrix/js/k4t.docs/scalar/standalone.js`
+- after upgrading a module located in `bitrix/modules`, reinstall it in the admin panel to refresh the copy
 
 ## `.settings.php` Configuration
 
@@ -149,7 +150,7 @@ return [
 | `allowed_groups` | `int[]` | `[]` | Allowed Bitrix user groups. |
 | `allowed_ips` | `string[]` | `[]` | Allowed IP/CIDR values like `127.0.0.1`, `10.0.0.0/8`. |
 | `cache_enabled` | `bool` | `true` | Enables Managed Cache for generated OpenAPI. |
-| `cache_ttl` | `int` | `3600` | Cache TTL in seconds. `0` means no TTL limit (Bitrix cache behavior). |
+| `cache_ttl` | `int` | `3600` | Cache TTL in seconds. `0` disables the cache. |
 | `cache_revision` | `string` | `'1'` | Cache revision. Change it to force cache key reset. |
 | `cache_reset_enabled` | `bool` | `false` | Enables manual cache reset via `POST /docs.json`. |
 | `cache_reset_token` | `string` | `''` | Non-empty token for the `X-K4T-Docs-Cache-Reset-Token` header. |
@@ -157,7 +158,7 @@ return [
 | `servers` | `array[]` | `[]` | OpenAPI servers list. If empty, server is auto-detected from request. |
 | `include_dirs` | `string[]` | `[]` | Per-module directories to scan. Empty means all top-level dirs. |
 | `exclude_dirs` | `string[]` | `[]` | Directories excluded from `include_dirs`. |
-| `include_modules` | `string[]` | `[]` | Module whitelist. Empty means all installed modules. |
+| `include_modules` | `string[]` | `[]` | Module whitelist. Empty means all installed modules from `/local/modules`. List modules from `/bitrix/modules` explicitly. |
 
 ## Access Rules
 
@@ -294,12 +295,19 @@ CI:
 
 ## Troubleshooting
 
+Error details are written to the PHP error log (`error_log`) with the `[k4t.docs]` prefix.
+
 ### `/docs.json` returns `500` with directories error
 
 Check:
 - `include_dirs`
 - `include_modules`
 - actual directories under `local/modules/<module_id>/...`
+- modules from `/bitrix/modules` are listed in `include_modules`
+
+### `/docs.json` returns `500` with class not found error
+
+Before scanning, the module includes the scanned modules via `Loader::includeModule()` and loads their classes. If a class depends on another module, include that module in `include.php` or narrow `include_modules` and `include_dirs`.
 
 ### Always `403`
 
@@ -320,8 +328,8 @@ Try:
 Check:
 - `local/modules/k4t.docs/install/assets/scalar/standalone.js`
 
-If module is in `bitrix/modules`:
-- `bitrix/modules/k4t.docs/install/assets/scalar/standalone.js`
+If module is in `bitrix/modules`, check the copy (reinstall the module if it is missing):
+- `bitrix/js/k4t.docs/scalar/standalone.js`
 
 ## License
 

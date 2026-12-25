@@ -2,7 +2,6 @@
 
 namespace K4T\Docs\Http;
 
-use Bitrix\Main\Diag\Debug;
 use Bitrix\Main\Engine\Response\Json;
 use Bitrix\Main\HttpRequest;
 use Bitrix\Main\HttpResponse;
@@ -13,7 +12,6 @@ use Throwable;
 class Documentation
 {
 	private const MODULE_ID = 'k4t.docs';
-	private const LOG_FILE = '/k4t.docs.log';
 
 	/**
 	 * @param HttpRequest $request
@@ -425,18 +423,11 @@ HTML;
 	private static function getScalarScriptUrl(): string
 	{
 		$localPath  = '/local/modules/' . self::MODULE_ID . '/install/assets/scalar/standalone.js';
-		$bitrixPath = '/bitrix/modules/' . self::MODULE_ID . '/install/assets/scalar/standalone.js';
+		// Bitrix denies web access to /bitrix/modules, the installer copies the bundle here
+		$publicPath = '/bitrix/js/' . self::MODULE_ID . '/scalar/standalone.js';
 		$docRoot    = rtrim((string)($_SERVER['DOCUMENT_ROOT'] ?? ''), '/');
 
-		if ($docRoot !== '' && is_file($docRoot . $localPath)) {
-			return $localPath;
-		}
-
-		if ($docRoot !== '' && is_file($docRoot . $bitrixPath)) {
-			return $bitrixPath;
-		}
-
-		return $localPath;
+		return is_file($docRoot . $localPath) ? $localPath : $publicPath;
 	}
 
 	/**
@@ -591,21 +582,8 @@ HTML;
 	 */
 	private static function logError(string $message, array $context = []): void
 	{
-		$payload = [
-			'module'  => self::MODULE_ID,
-			'message' => $message,
-			'context' => $context,
-		];
+		$flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
 
-		try {
-			if (class_exists(Debug::class)) {
-				Debug::writeToFile($payload, $message, self::LOG_FILE);
-
-				return;
-			}
-		} catch (Throwable) {
-		}
-
-		error_log('[k4t.docs] ' . $message . ' ' . json_encode($context));
+		error_log('[' . self::MODULE_ID . '] ' . $message . ' ' . json_encode($context, $flags));
 	}
 }

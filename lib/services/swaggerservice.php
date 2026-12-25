@@ -140,6 +140,11 @@ class SwaggerService
 			}
 		}
 
+		// swagger-php silently skips classes that cannot be autoloaded
+		foreach (array_keys(self::findModules($settings['include_modules'])) as $moduleId) {
+			Loader::includeModule($moduleId);
+		}
+
 		$openApi          = Generator::scan($finder);
 		$openApi->servers = self::getServers($request, $settings['servers']);
 		$json             = $openApi->toJson();
@@ -253,22 +258,11 @@ class SwaggerService
 	 */
 	private static function prepareFinder(array $settings): array
 	{
-		$foundPaths     = [];
-		$includeDirs    = $settings['include_dirs'];
-		$excludeDirs    = array_flip($settings['exclude_dirs']);
-		$allowedModules = array_flip($settings['include_modules']);
-		$hasWhitelist   = $allowedModules !== [];
+		$foundPaths  = [];
+		$includeDirs = $settings['include_dirs'];
+		$excludeDirs = array_flip($settings['exclude_dirs']);
 
-		foreach (array_keys(ModuleManager::getInstalledModules()) as $moduleId) {
-			if ($hasWhitelist && !isset($allowedModules[$moduleId])) {
-				continue;
-			}
-
-			$moduleRoot = Loader::getLocal('modules/' . $moduleId);
-			if ($moduleRoot === false || !is_dir($moduleRoot)) {
-				continue;
-			}
-
+		foreach (self::findModules($settings['include_modules']) as $moduleRoot) {
 			if ($includeDirs === []) {
 				foreach (scandir($moduleRoot) ?: [] as $entry) {
 					if ($entry === '.' || $entry === '..') {
@@ -301,6 +295,38 @@ class SwaggerService
 		}
 
 		return $foundPaths;
+	}
+
+	/**
+	 * @param list<string> $includeModules
+	 *
+	 * @return array<string, string> module root by module id
+	 */
+	private static function findModules(array $includeModules): array
+	{
+		$modules        = [];
+		$allowedModules = array_flip($includeModules);
+		$hasWhitelist   = $allowedModules !== [];
+
+		foreach (array_keys(ModuleManager::getInstalledModules()) as $moduleId) {
+			if ($hasWhitelist && !isset($allowedModules[$moduleId])) {
+				continue;
+			}
+
+			$moduleRoot = Loader::getLocal('modules/' . $moduleId);
+			if ($moduleRoot === false || !is_dir($moduleRoot)) {
+				continue;
+			}
+
+			// /bitrix/modules holds the Bitrix core, so scan it only on explicit request
+			if (!$hasWhitelist && !str_starts_with($moduleRoot, Loader::getDocumentRoot() . '/local/')) {
+				continue;
+			}
+
+			$modules[$moduleId] = $moduleRoot;
+		}
+
+		return $modules;
 	}
 
 	/**
@@ -402,7 +428,8 @@ class SwaggerService
 	 */
 	private static function resolveManagedCache(array $settings): ?object
 	{
-		if ($settings['cache_enabled'] === false) {
+		// Bitrix never reads managed cache with a zero ttl
+		if ($settings['cache_enabled'] === false || $settings['cache_ttl'] === 0) {
 			return null;
 		}
 

@@ -99,8 +99,9 @@ return static function (RoutingConfigurator $routes) {
 - UI загружает схему через `data-url` (`/docs.json`), а не вставляет спецификацию inline.
 - JS Scalar берется из локального файла:
 - `/local/modules/k4t.docs/install/assets/scalar/standalone.js`
-- если модуль установлен в `bitrix/modules`, используется:
-- `/bitrix/modules/k4t.docs/install/assets/scalar/standalone.js`
+- если модуль установлен в `bitrix/modules`, используется копия, которую создаёт установщик:
+- `/bitrix/js/k4t.docs/scalar/standalone.js`
+- после обновления модуля в `bitrix/modules` переустановите его в админке, чтобы обновить копию
 
 ## Конфигурация `.settings.php`
 
@@ -151,7 +152,7 @@ return [
 | `allowed_groups`  | `int[]`    | `[]`               | Разрешенные группы пользователей Bitrix.                                     |
 | `allowed_ips`     | `string[]` | `[]`               | Разрешенные IP/CIDR, например `127.0.0.1`, `10.0.0.0/8`.                     |
 | `cache_enabled`   | `bool`     | `true`             | Включает Managed Cache для готовой OpenAPI схемы.                            |
-| `cache_ttl`       | `int`      | `3600`             | TTL кэша в секундах. `0` = без TTL-ограничения (по механике Bitrix cache).   |
+| `cache_ttl`       | `int`      | `3600`             | TTL кэша в секундах. `0` отключает кэш.                                      |
 | `cache_revision`  | `string`   | `'1'`              | Ревизия кэша. Измените значение для принудительного сброса ключа кэша.        |
 | `cache_reset_enabled` | `bool` | `false`            | Разрешает ручной сброс кэша через `POST /docs.json`.                         |
 | `cache_reset_token` | `string` | `''`               | Непустой токен для заголовка `X-K4T-Docs-Cache-Reset-Token`.                   |
@@ -159,7 +160,7 @@ return [
 | `servers`         | `array[]`  | `[]`               | Список серверов OpenAPI. Если пусто, сервер вычисляется из текущего запроса. |
 | `include_dirs`    | `string[]` | `[]`               | Каталоги внутри каждого модуля для сканирования. Пусто = все каталоги.       |
 | `exclude_dirs`    | `string[]` | `[]`               | Каталоги, которые исключаются из `include_dirs`.                             |
-| `include_modules` | `string[]` | `[]`               | Whitelist модулей. Если пусто - сканируются все установленные.               |
+| `include_modules` | `string[]` | `[]`               | Whitelist модулей. Если пусто - все установленные из `/local/modules`. Модули из `/bitrix/modules` указывайте явно. |
 
 ## Логика доступа
 
@@ -315,6 +316,8 @@ CI:
 
 ## Troubleshooting
 
+Подробности ошибок модуль пишет в журнал ошибок PHP (`error_log`), с префиксом `[k4t.docs]`.
+
 ### `/docs.json` возвращает `500`, а в журнале указано, что директории не найдены
 
 Проверьте:
@@ -322,6 +325,11 @@ CI:
 - корректность `include_dirs`
 - корректность `include_modules`
 - наличие папок в `/local/modules/<module_id>/` или `/bitrix/modules/<module_id>/`
+- модули из `/bitrix/modules` перечислены в `include_modules`
+
+### `/docs.json` возвращает `500`, а в журнале указано, что класс не найден
+
+Перед сканированием модуль подключает сканируемые модули через `Loader::includeModule()` и загружает их классы. Если класс зависит от другого модуля, подключите этот модуль в `include.php` или сузьте `include_modules` и `include_dirs`.
 
 ### Всегда `403`
 
@@ -345,9 +353,9 @@ CI:
 
 - `local/modules/k4t.docs/install/assets/scalar/standalone.js`
 
-Если модуль в `bitrix/modules`, проверьте:
+Если модуль в `bitrix/modules`, проверьте копию (если её нет, переустановите модуль):
 
-- `bitrix/modules/k4t.docs/install/assets/scalar/standalone.js`
+- `bitrix/js/k4t.docs/scalar/standalone.js`
 
 ## Лицензия
 

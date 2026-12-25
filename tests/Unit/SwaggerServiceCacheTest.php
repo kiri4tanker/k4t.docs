@@ -46,7 +46,7 @@ class SwaggerServiceCacheTest extends TestCase
 
 		$first = SwaggerService::generateJson($request);
 		$this->assertSame('MISS', $first['cache_status']);
-		$this->assertStringContainsString('"openapi"', $first['json']);
+		$this->assertStringContainsString('"/ping"', $first['json']);
 
 		$second = SwaggerService::generateJson($request);
 		$this->assertSame('HIT', $second['cache_status']);
@@ -57,15 +57,22 @@ class SwaggerServiceCacheTest extends TestCase
 		$this->assertSame($first['json'], $response->content);
 	}
 
-	public function testFinderUsesBothModuleRoots(): void
+	public function testFinderScansBitrixModulesOnlyWhenListed(): void
 	{
-		$local = $this->tmpDir . '/local';
-		$bitrix = $this->tmpDir . '/bitrix';
+		$local = $this->tmpDir . '/local/modules';
+		$bitrix = $this->tmpDir . '/bitrix/modules';
 		mkdir($local . '/local.api/routes', 0777, true);
 		mkdir($bitrix . '/bitrix.api/routes', 0777, true);
 		Loader::setModulesPath($local, $bitrix);
 		ModuleManager::setInstalledModules(['local.api' => [], 'bitrix.api' => [], 'missing.api' => []]);
 		$this->setSwaggerSettings(['include_dirs' => ['routes']]);
+
+		$this->assertSame(
+			[$local . '/local.api/routes'],
+			$this->invokePrivateStatic(SwaggerService::class, 'prepareFinder', [SwaggerService::getSettings()]),
+		);
+
+		$this->setSwaggerSettings(['include_dirs' => ['routes'], 'include_modules' => ['local.api', 'bitrix.api']]);
 
 		$this->assertSame(
 			[$local . '/local.api/routes', $bitrix . '/bitrix.api/routes'],
@@ -99,6 +106,18 @@ class SwaggerServiceCacheTest extends TestCase
 		]);
 
 		$this->assertSame('MISS', SwaggerService::generateJson($request)['cache_status']);
+	}
+
+	public function testZeroTtlDisablesCache(): void
+	{
+		$moduleId = 'test.api';
+		$this->createFixtureModule($moduleId);
+		$this->setSwaggerSettings(['include_modules' => [$moduleId], 'cache_ttl' => 0]);
+
+		$request = new HttpRequest(false, 'example.com', '127.0.0.1', '/api/docs.json');
+
+		$this->assertSame('OFF', SwaggerService::generateJson($request)['cache_status']);
+		$this->assertSame('OFF', SwaggerService::generateJson($request)['cache_status']);
 	}
 
 	public function testCacheStoresJsonString(): void
@@ -194,6 +213,24 @@ class SwaggerServiceCacheTest extends TestCase
 		$this->assertFalse(SwaggerService::isCacheResetAllowed(null));
 	}
 
+	public function testScalarScriptUrlDependsOnModuleLocation(): void
+	{
+		$method = new \ReflectionMethod(Documentation::class, 'getScalarScriptUrl');
+		$previousRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+		$_SERVER['DOCUMENT_ROOT'] = $this->tmpDir;
+
+		try {
+			$this->assertSame('/bitrix/js/k4t.docs/scalar/standalone.js', $method->invoke(null));
+
+			$assets = '/local/modules/k4t.docs/install/assets/scalar';
+			mkdir($this->tmpDir . $assets, 0777, true);
+			touch($this->tmpDir . $assets . '/standalone.js');
+			$this->assertSame($assets . '/standalone.js', $method->invoke(null));
+		} finally {
+			$_SERVER['DOCUMENT_ROOT'] = $previousRoot;
+		}
+	}
+
 	private function setSwaggerSettings(array $settings): void
 	{
 		$base = [
@@ -249,7 +286,7 @@ PHP,
 
 		$filePath = $routesPath . '/docs.php';
 		file_put_contents($filePath, $fixture);
-		include_once $filePath;
+		file_put_contents($moduleRoot . '/include.php', "<?php\nrequire_once __DIR__ . '/routes/docs.php';\n");
 
 		return $moduleRoot;
 	}
